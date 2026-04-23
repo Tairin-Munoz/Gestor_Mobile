@@ -6,12 +6,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,28 +18,58 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gestorplus.appgestor.data.datasource.FirebaseManager
 import com.gestorplus.appgestor.presentation.booking.components.CalendarComponent
 import com.gestorplus.appgestor.presentation.booking.components.TimeSlotSection
 import com.gestorplus.appgestor.presentation.booking.theme.BookingTheme
 import com.gestorplus.appgestor.presentation.booking.theme.SelectedBlue
 import com.gestorplus.appgestor.presentation.booking.theme.TextSecondary
+import org.koin.compose.koinInject
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingScreen(
-    viewModel: BookingViewModel = androidx.lifecycle.viewmodel.compose.viewModel { BookingViewModel() }
+    viewModel: BookingViewModel = androidx.lifecycle.viewmodel.compose.viewModel { BookingViewModel() },
+    onOpenForm: () -> Unit = {},
+    firebaseManager: FirebaseManager = koinInject()
 ) {
     val state by viewModel.state.collectAsState()
+    
+    // Obtenemos el título desde Firebase Remote Config
+    // Cambiado de "welcome_message" a "welcome_text" según tu captura de Firebase
+    var remoteTitle by remember { mutableStateOf("Select Date & Time") }
+
+    LaunchedEffect(Unit) {
+        if (firebaseManager.fetchAndActivate()) {
+            val message = firebaseManager.getString("welcome_text")
+            if (message.isNotEmpty()) {
+                remoteTitle = message
+            }
+        }
+    }
 
     BookingTheme {
         Scaffold(
             topBar = {
-                BookingTopBar(onBack = { viewModel.onEvent(BookingEvent.OnBackClicked) })
+                BookingTopBar(
+                    title = remoteTitle,
+                    onBack = { viewModel.onEvent(BookingEvent.OnBackClicked) }
+                )
             },
             bottomBar = {
                 BookingBottomBar(
                     selectedDate = "Oct ${state.selectedDate}",
                     selectedTime = state.selectedTimeSlot,
                     onConfirm = { viewModel.onEvent(BookingEvent.OnConfirmBooking) }
+                )
+            },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = onOpenForm,
+                    icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    text = { Text("Registrar Datos") },
+                    containerColor = SelectedBlue,
+                    contentColor = Color.White
                 )
             },
             containerColor = MaterialTheme.colorScheme.background
@@ -54,12 +83,10 @@ fun BookingScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
                 
-                // Progress Indicator
                 ProgressIndicator()
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Calendar
                 CalendarComponent(
                     selectedDate = state.selectedDate,
                     month = state.selectedMonth,
@@ -68,7 +95,6 @@ fun BookingScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Time Slots Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -88,7 +114,6 @@ fun BookingScreen(
                         )
                     }
                     
-                    // Timezone Chip
                     Surface(
                         color = SelectedBlue.copy(alpha = 0.2f),
                         shape = RoundedCornerShape(16.dp),
@@ -112,7 +137,6 @@ fun BookingScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Morning Slots
                 TimeSlotSection(
                     title = "MORNING",
                     slots = state.timeSlotsMorning,
@@ -122,7 +146,6 @@ fun BookingScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Afternoon Slots
                 TimeSlotSection(
                     title = "AFTERNOON",
                     slots = state.timeSlotsAfternoon,
@@ -138,11 +161,11 @@ fun BookingScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookingTopBar(onBack: () -> Unit) {
+fun BookingTopBar(title: String, onBack: () -> Unit) {
     CenterAlignedTopAppBar(
         title = {
             Text(
-                "Select Date & Time",
+                title,
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
@@ -150,7 +173,7 @@ fun BookingTopBar(onBack: () -> Unit) {
         },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
             }
         },
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -167,7 +190,7 @@ fun ProgressIndicator() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(4) { index ->
-            val isActive = index == 1 // Matching the screenshot where the 2nd one is active
+            val isActive = index == 1
             Box(
                 modifier = Modifier
                     .width(40.dp)
@@ -216,7 +239,7 @@ fun BookingBottomBar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Confirm Booking", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
         }

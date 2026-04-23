@@ -7,14 +7,17 @@ import com.google.firebase.remoteconfig.remoteConfigSettings
 import kotlinx.coroutines.tasks.await
 
 actual class FirebaseManager actual constructor() {
-    private val database = FirebaseDatabase.getInstance().reference
+    // Reemplaza la URL de abajo con la que copiaste de tu consola
+    private val database = FirebaseDatabase.getInstance("https://gestorappta-default-rtdb.firebaseio.com/").reference
     private val remoteConfig = FirebaseRemoteConfig.getInstance()
 
     actual suspend fun saveData(path: String, value: String) {
         try {
             database.child(path).setValue(value).await()
+            Log.d("Firebase_Debug", "Datos guardados correctamente en: $path")
         } catch (e: Exception) {
-            Log.e("Firebase", "Error: ${e.message}")
+            Log.e("Firebase_Debug", "Error al guardar datos: ${e.message}")
+            throw e
         }
     }
 
@@ -29,19 +32,15 @@ actual class FirebaseManager actual constructor() {
     actual suspend fun fetchAndActivate(): Boolean {
         return try {
             val updated = remoteConfig.fetchAndActivate().await()
-            // Imprimimos TODAS las llaves que Firebase conoce ahora mismo
-            val allKeys = remoteConfig.all.keys
-            Log.d("Firebase_Debug", "Sincronización exitosa. Llaves disponibles: $allKeys")
+            Log.d("Firebase_Debug", "Remote Config actualizado: $updated")
             true
         } catch (e: Exception) {
-            Log.e("Firebase_Debug", "Error en fetch: ${e.message}")
+            Log.e("Firebase_Debug", "Error en fetch Remote Config: ${e.message}")
             false
         }
     }
 
     actual fun getString(key: String): String {
-        val value = remoteConfig.getString(key)
-        Log.d("Firebase_Debug", "Leyendo llave [$key]: Valor obtenido -> '$value'")
-        return value
+        return remoteConfig.getString(key)
     }
 }

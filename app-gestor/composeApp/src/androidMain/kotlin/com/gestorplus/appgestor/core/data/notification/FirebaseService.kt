@@ -9,30 +9,36 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.gestorplus.appgestor.MainActivity
+import com.gestorplus.appgestor.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class FirebaseService : FirebaseMessagingService() {
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
-        Log.d(TAG, "Mensaje recibido de: ${remoteMessage.from}")
+        Log.d(TAG, "¡MENSAJE RECIBIDO!")
+        Log.d(TAG, "De: ${remoteMessage.from}")
 
         // 1. Procesar datos (Data payload)
         if (remoteMessage.data.isNotEmpty()) {
-            Log.d(TAG, "Datos del mensaje: ${remoteMessage.data}")
-            // Aquí podrías disparar un Worker si la tarea es larga
+            Log.d(TAG, "Datos recibidos: ${remoteMessage.data}")
         }
 
-        // 2. Procesar notificación visible
+        // 2. Procesar notificación visible (Notification payload)
         remoteMessage.notification?.let {
-            Log.d(TAG, "Cuerpo de la notificación: ${it.body}")
-            sendNotification(it.title ?: "Nuevo mensaje", it.body ?: "")
+            Log.d(TAG, "Notificación recibida - Título: ${it.title}, Cuerpo: ${it.body}")
+            sendNotification(it.title ?: "Gestor Plus", it.body ?: "")
+        } ?: run {
+            // Si llega solo data y la app está en foreground, podemos mostrarla manualmente
+            val title = remoteMessage.data["title"] ?: "Gestor Plus"
+            val body = remoteMessage.data["body"] ?: "Nuevo mensaje recibido"
+            Log.d(TAG, "Notificación manual desde DATA - Título: $title")
+            sendNotification(title, body)
         }
     }
 
     override fun onNewToken(token: String) {
         Log.d(TAG, "Nuevo Token generado: $token")
-        // Aquí deberías enviar el token a tu servidor/base de datos
     }
 
     private fun sendNotification(title: String, messageBody: String) {
@@ -46,29 +52,36 @@ class FirebaseService : FirebaseMessagingService() {
         )
 
         val channelId = "fcm_default_channel"
-        val notificationBuilder = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info) // Usa un ícono real de tu app
-            .setContentTitle(title)
-            .setContentText(messageBody)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        // Crear canal para Android 8.0 o superior
+        // IMPORTANTE: Crear el canal antes de construir la notificación
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
                 "Notificaciones Generales",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Canal para notificaciones de Gestor Plus"
+                enableLights(true)
+                enableVibration(true)
+            }
             notificationManager.createNotificationChannel(channel)
         }
 
-        notificationManager.notify(0, notificationBuilder.build())
+        val notificationBuilder = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.drawable.ic_stat_ic_notification) // ASEGÚRATE QUE ESTE ICONO EXISTA
+            .setContentTitle(title)
+            .setContentText(messageBody)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setContentIntent(pendingIntent)
+
+        Log.d(TAG, "Mostrando notificación en pantalla...")
+        notificationManager.notify(System.currentTimeMillis().toInt(), notificationBuilder.build())
     }
 
     companion object {
-        private const val TAG = "FirebaseService"
+        private const val TAG = "FCM_LOG"
     }
 }
